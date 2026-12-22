@@ -5,6 +5,16 @@ import time
 SERVER_HOST = "0.0.0.0" 
 SERVER_PORT = 8080
 
+routes = {
+    "/": {
+        "GET": "index.html"
+    },
+    "/about":{
+        "GET":"about.html"
+    }
+
+}
+
 server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server_socket.setsockopt(socket.SOL_SOCKET , socket.SO_REUSEADDR , 1)
 
@@ -25,18 +35,31 @@ while True:
     http_method = first_headers_components[0]
     path = first_headers_components[1]
 
-    if path=='/':
-        fin=open('index.html')
-        content = fin.read()
-        print(content[:100])
-        fin.close()
+    if path not in routes:
+        status = "404 Not Found"
+        content = "<h1>404 - Page Not Found</h1>"
 
-        response = (
-            'HTTP/1.1 200 OK\r\n'
-            'Content-Type: text/html; charset=utf-8\r\n'
-            '\r\n'
-            + content
-        )
+    elif http_method not in routes[path]:
+        status = "405 Method Not Allowed"
+        content = "<h1>405 - Method Not Allowed</h1>"
 
-        client_socket.sendall(response.encode("utf-8"))
-        client_socket.close()
+    else :
+        status = "200 OK"
+        filename = routes[path][http_method]
+        with open(filename, 'r', encoding="utf-8") as fin:
+            content = fin.read()
+
+
+    response = (
+        f'HTTP/1.1 {status}\r\n'
+        'Content-Type: text/html; charset=utf-8\r\n'
+        f"Content-Length: {len(content.encode('utf-8'))}\r\n"
+        "connection: close\r\n"
+    )
+    if status == "405 Method Not Allowed":
+        response+=f"Allow: {', '.join(routes[path])}\r\n"
+
+    response += "\r\n" + content
+
+    client_socket.sendall(response.encode("utf-8"))
+    client_socket.close()
